@@ -2,7 +2,7 @@
   "schema_version": 1,
   "workspace": "/Users/Andrei_Shtanakov/labs/all_ai_orchestrators",
   "host": "EPGETBIW050F",
-  "generated_at": "2026-12-01T20:42:15.967714+04:00",
+  "generated_at": "2026-12-01T21:12:25.546485+04:00",
   "gh_error": "gh CLI не найден. Установите его: https://cli.github.com",
   "repos": [
     {
@@ -69,7 +69,7 @@
       "dir": "devtools",
       "remote": "andrei-shtanakov/devtools",
       "local": {
-        "branch": "docs/translate-df-installer-stage1",
+        "branch": "master",
         "ahead": 0,
         "behind": 0,
         "dirty": true,
