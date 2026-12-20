@@ -33,7 +33,8 @@ anchor in the first 3 lines is expected to report `changed` on a shift.
 
 The run fails closed: a note whose markup is broken is a failed row, not a
 skipped note, and a run that checked no claim at all exits 1. A mutation that
-does not apply (a file too short for a far edit) is printed as `skip`.
+does not apply (a file too short for a far edit, an anchor or a file already
+gone at the published revision) is printed as `skip`.
 
 Usage: uv run scripts/kb_freshness_acceptance.py [PATH ...]   (default authored/)
 Exits 1 on any mismatch, any markup problem, or when no claim was checked.
@@ -111,11 +112,12 @@ def claim_rows(
     local = kf.Revisions(sandbox, "local")
     renamed = dataclasses.replace(claim, repo=repo.name)
     control = kf.check_claim(renamed, local).status
-    text = kf.blob(repo, "HEAD", claim.path) or ""
+    source = kf.blob(repo, "HEAD", claim.path)
+    text = source or ""
     rows = [(claim.id, "control", published_status(claim, published), control)]
     for name, mutate, expected in plan(claim, control, text):
-        new = None if mutate is DELETE else mutate(text, claim)
-        if mutate is not DELETE and new is None:  # not applicable to this file
+        new = None if mutate is DELETE or source is None else mutate(text, claim)
+        if source is None or (mutate is not DELETE and new is None):  # not applicable
             rows.append((claim.id, name, expected, SKIPPED))
             continue
         head = kf.git(repo, "rev-parse", "HEAD") or ""
@@ -125,7 +127,10 @@ def claim_rows(
         kf.git(repo, "reset", "-q", "--hard", head)
     stale = dataclasses.replace(renamed, baseline="0000000")
     unknown = kf.check_claim(stale, kf.Revisions(sandbox, "local")).status
-    rows.append((claim.id, "unknown baseline", "unverified", unknown))
+    # A path or an anchor gone at the target is reported before the baseline is read.
+    gone = source is None or (bool(claim.anchor) and claim.anchor not in text)
+    expected = "missing" if gone else "unverified"
+    rows.append((claim.id, "unknown baseline", expected, unknown))
     return rows
 
 
@@ -136,7 +141,10 @@ def plan(
     whole_file = claim.effective_scope == "file"
     # Once a claim is `changed`, a mutation that leaves the compared text alone
     # keeps it `changed`: the expectation follows the control, not `unchanged`.
-    quiet = control if control == "changed" else "unchanged"
+    # An anchor already gone from the published file stays `missing` whatever
+    # else moves, and the mutations that need it are skipped.
+    absent = bool(claim.anchor) and claim.anchor not in text
+    quiet = control if control == "changed" or absent else "unchanged"
     rows: list[tuple[str, Mutation | None, str]] = []
     if claim.anchor:
         rows += [
@@ -146,9 +154,10 @@ def plan(
         ]
     # Lines inserted on top enter the window of an anchor with < 3 lines above it.
     near_top = bool(claim.anchor) and text[: text.find(claim.anchor)].count("\n") < 3
+    whole = whole_file and not absent
     rows += [
-        ("shift lines", shift_lines, "changed" if whole_file or near_top else quiet),
-        ("edit far line", edit_far_line, "changed" if whole_file else quiet),
+        ("shift lines", shift_lines, "changed" if whole or near_top else quiet),
+        ("edit far line", edit_far_line, "changed" if whole else quiet),
         ("delete file", DELETE, "missing"),
     ]
     return rows
@@ -159,19 +168,26 @@ def published_status(claim: kf.Claim, published: kf.Revisions) -> str:
     return kf.check_claim(claim, published).status
 
 
-def edit_anchor_line(text: str, claim: kf.Claim) -> str:
+def edit_anchor_line(text: str, claim: kf.Claim) -> str | None:
     """Change the anchor's own line, keeping the quote itself intact."""
     anchor = claim.anchor or ""
+    if anchor not in text:
+        return None
     return text.replace(anchor, anchor + "  # mutated", 1)
 
 
-def delete_anchor(text: str, claim: kf.Claim) -> str:
+def delete_anchor(text: str, claim: kf.Claim) -> str | None:
     """Remove the quote."""
-    return text.replace(claim.anchor or "", "MUTATED-AWAY", 1)
+    anchor = claim.anchor or ""
+    if anchor not in text:
+        return None
+    return text.replace(anchor, "MUTATED-AWAY", 1)
 
 
-def duplicate_anchor(text: str, claim: kf.Claim) -> str:
+def duplicate_anchor(text: str, claim: kf.Claim) -> str | None:
     """Make the quote ambiguous."""
+    if (claim.anchor or "") not in text:
+        return None  # appended once, an absent quote would become unique
     return f"{text.rstrip(chr(10))}\n{claim.anchor}\n"
 
 
@@ -183,7 +199,7 @@ def shift_lines(text: str, _claim: kf.Claim) -> str:
 def edit_far_line(text: str, claim: kf.Claim) -> str | None:
     """Edit a line at least FAR lines away from the anchor (first or last line)."""
     lines = text.split("\n")
-    if not claim.anchor:
+    if not claim.anchor or claim.anchor not in text:
         lines[0] += "  # mutated"
         return "\n".join(lines)
     first = text[: text.index(claim.anchor)].count("\n")
