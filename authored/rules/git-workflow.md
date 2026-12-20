@@ -23,7 +23,7 @@ evidence:  # claim-level freshness, scripts/kb_freshness.py (pilot 2026-09-23)
     repo: devtools
     path: review-pr.sh
     anchor: 'GH_CONFIG_DIR="$REVIEW_GH_CONFIG_DIR" gh "$@"'
-    baseline: 2a1cda3
+    baseline: 758ca3b
     claim: merge-profile
 ---
 

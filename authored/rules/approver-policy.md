@@ -8,8 +8,8 @@ evidence:  # claim-level freshness (R16 pilot, 2026-09-23)
   - id: empty-policy-keeps-request
     repo: devtools
     path: governance/approve_node.py
-    anchor: '        raise _unresolved(f"политика подписи для {what}: {policy.detail}")'
-    baseline: 85342b8
+    anchor: '        raise _unresolved(f"signing policy for {what}: {policy.detail}")'
+    baseline: 758ca3b
     claim: empty-policy-refuses
 ---
 

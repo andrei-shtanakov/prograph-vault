@@ -3,7 +3,7 @@ title: "Plan owner — пустое поле честнее выдуманног
 type: rule
 status: living
 owner: Andrei
-updated: 2026-09-23
+updated: 2026-12-20
 evidence:  # claim-level freshness (R16 pilot, 2026-09-23)
   - id: owner-missing-escalates
     repo: prograph-vault
@@ -24,25 +24,25 @@ evidence:  # claim-level freshness (R16 pilot, 2026-09-23)
     anchor: '"PF-OWNER-REPO-SELF",'
     baseline: 7512992
     claim: owner-repo-self-norm
-  # rollout: the three devtools lines that keep it out of the fleet report
-  # (devtools#381); when they change, the dated block below needs a rewrite
-  - id: devtools-pins-old-package
+  # rollout: the three devtools lines that put it into the fleet report
+  # (devtools#381, PR #395); when they change, the dated block below needs a rewrite
+  - id: devtools-pins-package-with-diagnostic
     repo: devtools
     path: pyproject.toml
-    anchor: 'rev = "65f03ea9e5964e4488bcd254e491fc42abb1bd96"'
-    baseline: cf79b28
+    anchor: 'rev = "f7f2cbcbbffc8d83870848317228c0a3487780ec"'
+    baseline: 758ca3b
     claim: owner-repo-self-rollout
-  - id: devtools-hides-owner-diagnostics
+  - id: devtools-shows-self-owner-diagnostic
     repo: devtools
     path: check-plan-fields.py
-    anchor: '    if code.startswith("PF-OWNER-"):'
-    baseline: cf79b28
+    anchor: '    if code.startswith("PF-OWNER-") and code != "PF-OWNER-REPO-SELF":'
+    baseline: 758ca3b
     claim: owner-repo-self-rollout
-  - id: devtools-summary-counts-self-as-repo-owned
+  - id: devtools-summary-counts-self-owned
     repo: devtools
     path: check-plan-fields.py
-    anchor: '            if owner_ref["id"] in index.canonical_keys'
-    baseline: cf79b28
+    anchor: '                REPO_OWNER_SELF: "self-owned",'
+    baseline: 758ca3b
     claim: owner-repo-self-rollout
 ---
 
@@ -90,14 +90,14 @@ evidence:  # claim-level freshness (R16 pilot, 2026-09-23)
 > в отчёте, зависит от версии пакета `plan-fields` у потребителя и от того, как
 > потребитель её показывает. ^owner-repo-self-norm
 
-> **Состояние внедрения на 2026-09-23** (меняется, в отличие от нормы выше; до 23.09
-> здесь было написано, что диагностики нет, — это устарело с канона v3 `4ccbec3`,
-> см. #164). В ежедневном отчёте флота диагностика пока **не видна**: devtools
-> закрепляет пакет dispatcher `65f03ea`, в котором этой диагностики ещё нет вовсе (ни
-> генерации `b85d26f`, ни классификации `f3d3581`);
-> обёртка `check-plan-fields.py` отбрасывает все `PF-OWNER-*` из вывода; ownership-сводка
-> считает self-owner обычным `repo-owned`. Работа — у devtools (devtools#381); до её
-> завершения пункт на деле держится на авторе. ^owner-repo-self-rollout
+> **Состояние внедрения на 2026-12-20** (меняется, в отличие от нормы выше; до 20.12
+> здесь было написано, что в отчёте флота диагностика не видна, — это устарело
+> 2026-09-25 с devtools#395, см. #169). В ежедневном отчёте флота диагностика
+> **видна**: devtools закрепляет пакет dispatcher `f7f2cbc`, в котором есть и
+> генерация `b85d26f`, и классификация `f3d3581`; обёртка `check-plan-fields.py`
+> по-прежнему отбрасывает остальные `PF-OWNER-*`, но `PF-OWNER-REPO-SELF` выводит
+> вместе с URI пункта; ownership-сводка считает self-owner отдельно, как
+> `self-owned`. Работа devtools#381 закрыта. ^owner-repo-self-rollout
 
 **3. Внешний апстрим владельцем не бывает.** Пункт, ждущий релиза чужого проекта
 (`fastmcp`, GitHub Actions, npm-пакет), не получает ни `repo:` — значение проверяется
