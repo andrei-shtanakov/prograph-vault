@@ -581,3 +581,45 @@ def test_shift_expectation_depends_on_anchor_position() -> None:
 
     assert shift_expectation("ANCHOR\n" + "x\n" * 10) == "changed"
     assert shift_expectation("x\n" * 3 + "ANCHOR\n" + "x\n" * 10) == "unchanged"
+
+
+def acceptance_rows(published: Path, tmp_path: Path) -> dict[str, tuple[str, str]]:
+    """Mutation -> (expected, actual) for the fixture's one anchored claim."""
+    import kb_freshness_acceptance as ka
+
+    base = run(published / "steward", "rev-parse", "HEAD")
+    c = kf.Claim("n.md", "gate", "steward", "gate.sh", "blocker|major", base)
+    sandbox = tmp_path / "sandbox"
+    sandbox.mkdir()
+    rows = ka.claim_rows(c, kf.Revisions(published, "published"), sandbox)
+    return {mutation: (expected, actual) for _, mutation, expected, actual in rows}
+
+
+def test_acceptance_survives_an_anchor_already_gone(
+    published: Path, tmp_path: Path
+) -> None:
+    """Found re-running the acceptance on 2026-12-20: a stale claim crashed it."""
+    import kb_freshness_acceptance as ka
+
+    push_from_seed(published, CODE.replace("blocker|major", "blocker"))
+    rows = acceptance_rows(published, tmp_path)
+    assert rows["control"] == ("missing", "missing")
+    for anchor_mutation in ("edit anchor line", "delete anchor", "duplicate anchor"):
+        assert rows[anchor_mutation][1] == ka.SKIPPED
+    for kept in ("shift lines", "edit far line", "delete file", "unknown baseline"):
+        assert rows[kept] == ("missing", "missing")
+
+
+def test_acceptance_survives_a_file_already_gone(
+    published: Path, tmp_path: Path
+) -> None:
+    import kb_freshness_acceptance as ka
+
+    seed = published.parent / "seed"
+    run(seed, "rm", "-q", "gate.sh")
+    run(seed, "commit", "-qm", "drop the file")
+    run(seed, "push", "-q", "origin", "master")
+    rows = acceptance_rows(published, tmp_path)
+    assert rows["control"] == ("missing", "missing")
+    assert rows["delete file"][1] == ka.SKIPPED
+    assert rows["unknown baseline"] == ("missing", "missing")
