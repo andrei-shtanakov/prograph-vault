@@ -2,7 +2,7 @@
   "schema_version": 1,
   "workspace": "/Users/Andrei_Shtanakov/labs/all_ai_orchestrators",
   "host": "EPGETBIW050F",
-  "generated_at": "2026-12-22T17:52:24.538333+04:00",
+  "generated_at": "2026-12-22T18:22:32.647024+04:00",
   "gh_error": "gh CLI не найден. Установите его: https://cli.github.com",
   "repos": [
     {
@@ -177,7 +177,7 @@
       "dir": "libretto",
       "remote": "andrei-shtanakov/libretto",
       "local": {
-        "branch": "fix/receipt-error-review-followups",
+        "branch": "main",
         "ahead": 0,
         "behind": 0,
         "dirty": false,
